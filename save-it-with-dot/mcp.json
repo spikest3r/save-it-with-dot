@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "save-it-with-dot": {
+      "type": "streamable-http",
+      "url": "https://save-it-with-dot.tonghezhang0.workers.dev/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://save-it-with-dot.tonghezhang0.workers.dev/authorize",
+            "tokenUrl": "https://save-it-with-dot.tonghezhang0.workers.dev/token",
+            "registrationUrl": "https://save-it-with-dot.tonghezhang0.workers.dev/register",
+            "client": { "mode": "dcr" },
+            "baseScopes": ["reels.read", "offline_access"]
+          }
+        }
+      }
+    }
+  }
+}

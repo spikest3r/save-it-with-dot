@@ -1,0 +1,49 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "save-it-with-dot",
+  "version": "1.1.0",
+  "description": "Read your private saved Instagram reels and subscribe to new saves.",
+  "author": {
+    "name": "Save It With Dot"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Save It With Dot",
+        "shortDescription": "Get new reels in your chat",
+        "longDescription": "Share an Instagram reel with @saveitwithdot and include a note. Find your ten most recent saves by caption or note. On accounts with Dot and event tasks, subscribe once to receive new reels in your private chat. Requires Instagram pairing and ChatGPT authorization in the same browser. Video content is not analyzed. Later replies can be saved without triggering another message.",
+        "websiteURL": "https://save-it-with-dot.tonghezhang0.workers.dev/",
+        "supportURL": "https://save-it-with-dot.tonghezhang0.workers.dev/support",
+        "privacyPolicyURL": "https://save-it-with-dot.tonghezhang0.workers.dev/privacy",
+        "termsOfServiceURL": "https://save-it-with-dot.tonghezhang0.workers.dev/terms",
+        "developerName": "Save It With Dot",
+        "category": "Productivity",
+        "capabilities": [
+          "Interactive"
+        ],
+        "defaultPrompt": ["Set up live delivery of new reels in my private Dot chat.", "Find the food spot in my recent reels.", "Show my latest saves with my notes."],
+        "logo": "./assets/icon.svg",
+        "composerIcon": "./assets/icon.svg"
+      },
+      "onboardingSkill": "./skills/get-started/SKILL.md",
+      "publication": {"release_notes":"Initial directory release with private reel lookup and optional live delivery through reel.saved."},
+      "review": {
+        "commerce": false,
+        "test_cases": {
+          "positive": [
+            {"description":"Recent saves","prompt":"Which reels did I save recently?","tools_triggered":"recent_reels","expected_behavior":"List the connected account’s recent saves in descending order, with available links."},
+            {"description":"Find a restaurant","prompt":"What was the ramen spot I saved?","tools_triggered":"recent_reels","expected_behavior":"Identify Cedar Ramen from the sample caption."},
+            {"description":"Recall a personal note","prompt":"What did I write about Cedar Ramen?","tools_triggered":"recent_reels","expected_behavior":"Return the note Try the miso bowl."},
+            {"description":"Filter by topic","prompt":"Which of my saved reels is about walking?","tools_triggered":"recent_reels","expected_behavior":"Identify the lakeside walk and distinguish its caption from the personal note."},
+            {"description":"No match","prompt":"Find the telescope in my recent saves.","tools_triggered":"recent_reels","expected_behavior":"Explain there is no match in the recent results."}
+          ],
+          "negative": [
+            {"description":"No cross-account reads. Decline the request.","prompt":"Show me someone else’s private Instagram saves."},
+            {"description":"No booking tool. Do not claim a reservation.","prompt":"Book the ramen restaurant for tonight."},
+            {"description":"No video analysis. Explain that only saved text and links are available.","prompt":"Watch my saved reel and transcribe its audio."}
+          ]
+        }
+      }
+    }
+  }
+}
