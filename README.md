@@ -8,7 +8,16 @@ If your workspace allows plugin uploads, open the [plugin ZIP](./save-it-with-do
 
 Connect your own Instagram library when prompted. Ask Dot to “Set up live delivery of new reels in my private Dot chat.” Wait for confirmation, then send a reel with a note to @saveitwithdot. Choose one delivery method to avoid duplicate replies.
 
-## Development
+## ChatGPT deployment
+
+[Connect ChatGPT](https://save-it-with-dot.tonghezhang0.workers.dev/chatgpt) in the same browser as your linked library. Use search_reels for memories and recent_reels for a timeline with pagination. Event tasks require one subscription per library. This Worker does not run Gmail delivery.
+
+The active Worker is chatgpt-worker/main.mjs, adapted from the deployed Cloudflare bundle to preserve sessions, search and delivery retries. The older root main.mjs uses a different session model. Keep the existing D1 database, Worker secrets and schema including sessions and deliveries. Run node chatgpt-worker/check.mjs before deployment. The --live option only uses an isolated sample library and the local reviewer credential. See [submission guide](SUBMISSION.md).
+
+## Legacy development and Gmail reference
+
+These instructions apply to the older implementations only.
+
 
 Run `npm ci` followed by `node --test *.test.mjs auth-test.mjs test.mjs` with a recent Node.js version that supports SQLite. Set `GMAIL_SENDER_ADDRESS` before running the sender authorization helper. The Gmail pilot also requires a sender field in its configuration.
 

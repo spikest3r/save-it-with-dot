@@ -5,7 +5,7 @@ import {createHash,randomBytes} from 'node:crypto'
 import assert from 'node:assert/strict'
 const source=await build({entryPoints:['main.mjs'],format:'esm',bundle:true,write:false,platform:'neutral',mainFields:['main'],conditions:['workerd','worker','import'],external:['node:*','cloudflare:*']})
 const mf=new Miniflare({modules:true,script:source.outputFiles[0].text,compatibilityDate:'2026-01-01',compatibilityFlags:['nodejs_compat','global_fetch_strictly_public'],d1Databases:['DB'],
- bindings:{DATA_KEY:'12'.repeat(32),REVIEW_PASSWORD:'fixture-only'},
+ bindings:{DATA_KEY:'12'.repeat(32),REVIEW_PASSWORD:'fixture-only',OPENAI_DOMAIN_CHALLENGE:'local-test-only'},
  outboundService:async req=>{
    assert.equal(req.url,'https://connectors.api.openai.com/fixture')
    const body=await req.json()
@@ -17,6 +17,14 @@ const get=async (p,init={})=>mf.dispatchFetch(root+p,{redirect:'manual',...init}
 const post=(p,body,headers={})=>get(p,{method:'POST',headers:{origin:root,'Content-Type':'application/json',...headers},body:JSON.stringify(body)})
 const sha=s=>createHash('sha256').update(s)
 try{
+ const challenge=await get('/.well-known/openai-apps-challenge')
+ assert.equal(challenge.status,200)
+ assert.equal(await challenge.text(),'local-test-only')
+ for(const path of ['/','/support','/terms','/privacy','/data-deletion','/review']){
+   const response=await get(path)
+   assert.equal(response.status,200,path)
+   assert.doesNotMatch(await response.text(),/Claude/i)
+ }
  const db=await mf.getD1Database('DB')
  for(const file of ['schema.sql','push.sql'])await db.exec(readFileSync(file,'utf8').trim())
  const review=password=>get('/review',{method:'POST',headers:{origin:root,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({password}).toString()})
@@ -66,12 +74,17 @@ try{
  assert.ok(data.result)
  if(['initialize','server/discover'].includes(method))assert.ok(data.result.capabilities.events)
  if(method==='events/list')assert.equal(data.result.events[0].name,'reel.saved')
+ if(method==='tools/list'){
+   assert.deepEqual(data.result.tools.map(t=>t.name),['recent_reels'])
+   assert.equal(data.result.tools[0].annotations.readOnlyHint,true)
+ }
  if(method==='tools/call'){
    const records=JSON.parse(data.result.content[0].text)
    assert.equal(records.length,2)
    assert.match(records[0].title,/Cedar Ramen/)
    assert.equal(records[0].note,'Try the miso bowl.')
    assert.match(records[1].title,/lakeside walk/)
+   assert.equal(records[1].note,'Weekend idea')
    assert.ok(!JSON.stringify(records).includes('telescope'))
  }
  }

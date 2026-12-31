@@ -29,6 +29,9 @@ test('Gmail verification, cross-library isolation, webhook delivery, retries and
  for(const key of ['a','b']){
    const peer=createHmac('sha256',Buffer.from(env.DATA_KEY,'hex')).update('peer:'+key).digest('hex')
    db.prepare('INSERT INTO accounts VALUES(?,?,NULL,0)').run(hash(key),peer)
+   const setupPage=await (await call(key,'/')).text()
+   assert.match(setupPage,/Get reels in your chat[\s\S]+Optional Gmail delivery/)
+   assert.equal((setupPage.match(/id="setup"/g)||[]).length,1)
    assert.equal((await call(key,'/mail/start',{email:key+'@gmail.com'})).status,303)
    const code=mail.at(-1).body.match(/\d{6}/)[0]
    assert.equal((await call(key,'/mail/verify',{code:'000000'})).status,200)

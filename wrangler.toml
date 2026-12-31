@@ -1,5 +1,6 @@
 name = "save-it-with-dot"
-main = "main.mjs"
+main = "chatgpt-worker/main.mjs"
+no_bundle = true
 compatibility_date = "2026-01-01"
 compatibility_flags = ["nodejs_compat","global_fetch_strictly_public"]
 workers_dev = true
@@ -9,6 +10,7 @@ preview_urls = false
 crons = ["*/5 * * * *"]
 
 [vars]
+CHATGPT_ENABLED = "true"
 IG_ID = "17841471336046317"
 
 [[d1_databases]]

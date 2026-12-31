@@ -14,17 +14,19 @@ export function startPage(waiting,enabled,form,listed,gmail=false){
  <section><b>1. Link Instagram</b><p>${waiting?'Waiting for your DM. Generating a new code cancels the previous one.':'Use your own browser and keep its cookies. Your Instagram messages to this inbox are visible to the operator.'}</p>
  ${enabled?form('start',waiting?'Get a new code':'Connect Instagram'):'Connections are temporarily unavailable.'}
  <small>Read <a href="/privacy">how messages are stored</a> before connecting.</small></section>
- ${gmail?'<section><b>2. Verify Gmail</b><p>Enter a code sent to your @gmail.com address. After verification you’ll receive one email per new reel, up to 40 a day while service capacity permits. The sender may retain copies.</p><b>3. Set up Dot once</b><p>Copy one message into your private Dot chat and connect Gmail if prompted. Requires a plan with Gmail event tasks. No custom plugin needed.</p></section>':'<section><b>2. Connect your Dot</b><p>'+(listed?'Approve the plugin in this browser and start live delivery in your private Dot chat. Requires access to Dot and event tasks.':'Live delivery is in limited testing. You need access to the event-enabled plugin in ChatGPT. The public directory listing is not available yet.')+'</p></section>'}`
+ <section><b>2. Connect Save It With Dot</b><p>Authorize the plugin in this browser. Ask your private Dot chat to start live delivery once. Live replies require Dot and event tasks. No email is needed.</p>
+ ${listed?'':'<small>Plugin access is currently limited to testers.</small>'}</section>
+ ${gmail?'<details><summary>Optional Gmail delivery</summary><p>Verify Gmail only if you prefer email. Up to 40 emails a day per library, subject to capacity. The sender may retain copies. Choose one delivery method to avoid duplicate replies.</p></details>':''}`
 }
 export function delivery(live,listing){
  const status=!live?'No active subscription.':!live.last_attempt?'Subscribed. Share a new reel to test delivery.':(live.last_status>=200&&live.last_status<300?'ChatGPT accepted the last event. Check your Dot chat.':'Last delivery failed.')+' '+new Date(live.last_attempt).toUTCString()
  if(live)return `<section><b>Live reel delivery</b><p>${status}</p><small>To stop, pause the reel event task in Dot or disconnect the plugin in ChatGPT.</small><a href="/">Refresh status</a></section>`
  return `<section><small>STEP 2 OF 2 · DOT</small><h2>Get reels in your chat</h2>
- <p>${listing?`<a href="${listing}" target="_blank" rel="noreferrer">Connect Save It With Dot ↗</a>`:'If your workspace has <b>Save It With Dot Live Events</b>, open it in <a href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer">ChatGPT Plugins</a>. Public installation is pending.'}</p>
+ <p>${listing?`<a href="${listing}" target="_blank" rel="noreferrer">Connect Save It With Dot ↗</a>`:'If your workspace has <b>Save It With Dot</b>, open it in <a href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer">ChatGPT Plugins</a>. Public installation is pending.'}</p>
  <p>Choose <b>Connect</b> in this browser. Approve your own library, then paste the setup message into your private Dot chat once.</p>
  <button type="button" id="setup">Copy message &amp; open Dot ↗</button>
  <p id="copyState" role="status"></p><details id="manual"><summary>View setup message</summary>
- <code id="prompt">${listing?setup:setup.replace('from Save It With Dot ','from Save It With Dot Live Events ')}</code></details>
+ <code id="prompt">${setup}</code></details>
  <p id="waiting" role="status">${status}</p><a href="/">Check connection →</a>
  <script src="/setup.js" defer></script></section>`
 }
