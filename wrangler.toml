@@ -10,7 +10,6 @@ preview_urls = false
 crons = ["*/5 * * * *"]
 
 [vars]
-CHATGPT_ENABLED = "true"
 IG_ID = "17841471336046317"
 
 [[d1_databases]]

@@ -4,10 +4,13 @@ import {randomBytes,createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const live=process.argv.includes('--live')
 const root='https://save-it-with-dot.tonghezhang0.workers.dev'
-const mf=live?null:new Miniflare({modules:true,script:readFileSync('chatgpt-worker/main.mjs','utf8'),compatibilityDate:'2026-01-01',compatibilityFlags:['nodejs_compat','global_fetch_strictly_public'],d1Databases:['DB'],bindings:{DATA_KEY:'12'.repeat(32),REVIEW_PASSWORD:'fixture-only',CHATGPT_ENABLED:'true'},outboundService:async req=>{
+const received=[]
+const mf=live?null:new Miniflare({modules:true,script:readFileSync('chatgpt-worker/main.mjs','utf8'),compatibilityDate:'2026-01-01',compatibilityFlags:['nodejs_compat','global_fetch_strictly_public'],d1Databases:['DB'],bindings:{DATA_KEY:'12'.repeat(32),REVIEW_PASSWORD:'fixture-only'},outboundService:async req=>{
  assert.equal(req.url,'https://connectors.api.openai.com/fixture')
  const payload=await req.json()
- return Response.json({challenge:payload.challenge})
+ if(payload.challenge)return Response.json({challenge:payload.challenge})
+ received.push(payload)
+ return new Response(null,{status:204})
 }})
 const get=(p,options={})=>(live?fetch:mf.dispatchFetch.bind(mf))(root+p,{redirect:'manual',...options})
 const send=(p,body,cookie='')=>get(p,{method:'POST',headers:{origin:root,cookie,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(body).toString()})
@@ -22,10 +25,16 @@ try{
  for(const p of ['/','/chatgpt','/support','/privacy','/terms','/review','/data-deletion']){
  const r=await get(p), html=await r.text()
  if(r.status!==200||/claude|anthropic/i.test(html))throw Error('Check '+p+' status '+r.status+' old branding '+/claude|anthropic/i.test(html))
- if(p==='/'&&!html.includes('Connect ChatGPT'))throw Error('missing setup')
+ if(p==='/')assert.match(html,/<a\b[^>]*href=["']\/chatgpt["']/i)
+ if(p==='/chatgpt'){
+   assert.ok(html.includes(root+'/mcp'),'Missing MCP address')
+   assert.ok(html.includes('https://chatgpt.com/plugins'),'Missing installation link')
+   assert.ok(html.includes('reel.saved'),'Missing event setup')
+ }
  }
  console.log('Public pages OK')
- assert.equal((await get('/claude')).headers.get('location')?.endsWith('/chatgpt'),true)
+ const legacy=await get('/claude')
+ assert.ok(legacy.status===404 || ([301,302,303,307,308].includes(legacy.status) && new URL(legacy.headers.get('location'),root).href===root+'/chatgpt'))
  const demo=await send('/review',{username:'reviewer',password:live?readFileSync('reviewer.secret','utf8').trim():'fixture-only'})
  assert.equal(demo.status,303)
  cookie=demo.headers.get('set-cookie').split(';')[0]
@@ -59,14 +68,41 @@ try{
  assert.ok((await rpc('initialize')).capabilities.events)
  assert.ok((await rpc('server/discover')).capabilities.events)
  assert.equal((await rpc('events/list')).events[0].name,'reel.saved')
- assert.deepEqual((await rpc('tools/list')).tools.map(t=>t.name).sort(),['recent_reels','search_reels'])
+ const tools=(await rpc('tools/list')).tools
+ assert.deepEqual(tools.map(t=>t.name).sort(),['recent_reels','search_reels'])
+ assert.ok(tools.every(t=>t.annotations?.readOnlyHint))
  const query=async q=>(await rpc('tools/call',q?{name:'search_reels',arguments:{query:q}}:{name:'recent_reels',arguments:{}})).structuredContent.reels
- assert.equal((await query()).length,4)
+ const rows=await query()
+ assert.equal(rows.length,4)
  assert.match((await query('ramen'))[0].caption,/Cedar Ramen/)
  assert.equal((await query('Cedar'))[0].note,'Try the miso bowl.')
- assert.equal((await query('lakeside'))[0].note,'Weekend idea')
+ const walk=await query('walk')
+ assert.equal(walk.length,1)
+ assert.equal(walk[0].note,'Weekend idea')
+ for(const q of ['walking','WALKING','Which of my saved reels is about walking?','walked','walks']){
+   assert.deepEqual(await query(q),walk,q)
+ }
+ assert.equal((await query('walkingstick')).length,0)
+ assert.equal((await query('miso'))[0].note,'Try the miso bowl.')
+ console.log('Search variants, full walking prompt and note lookup OK')
  assert.equal((await query('telescope')).length,0)
- console.log('Five sample lookups and event discovery OK')
+ console.log('Review lookups and event discovery OK')
+ const readPage=async args=>(await rpc('tools/call',{name:'recent_reels',arguments:args})).structuredContent
+ const first=await readPage({limit:2})
+ const second=await readPage({limit:2,before:first.nextBefore})
+ assert.ok(first.nextBefore)
+ assert.equal(second.nextBefore,null)
+ assert.deepEqual([...first.reels,...second.reels],rows)
+ console.log('Two-page ordering, no duplicates OK')
+ for(const [label,name,args] of [['other library','recent_reels',{owner:'another-fictional-account'}],['reservation','book_restaurant',{}],['transcription','transcribe_video',{}],['empty search','search_reels',{query:''}],['excessive page','recent_reels',{limit:51}],['invalid date','recent_reels',{before:'invalid'}]]){
+ const r=await post('/mcp',{jsonrpc:'2.0',id:5,method:'tools/call',params:{name,arguments:args}},{authorization:'Bearer '+access_token})
+ const body=await r.json()
+ assert.ok(body.error||body.result?.isError,label)
+ console.log(label,'unsupported request declined')
+ }
+ const guarded=await post('/mcp',{jsonrpc:'2.0',id:3,method:'tools/list'})
+ assert.equal(guarded.status,401)
+ console.log('Unauthenticated tool request rejected')
  if(!live){
  const sub=await rpc('events/subscribe',{name:'reel.saved',arguments:{},delivery:{mode:'webhook',url:'https://connectors.api.openai.com/fixture',secret:'whsec_'+randomBytes(32).toString('base64')}})
  assert.ok(sub.id)
@@ -75,6 +111,19 @@ try{
  assert.equal((await send('/sample-event',{},cookie)).status,303)
  assert.match((await query())[0].caption,/Sample reel/)
  console.log('Sample event saved')
+ if(!live){
+ for(let attempt=0;attempt<40&&!received.length;attempt++)await new Promise(r=>setTimeout(r,200))
+ assert.equal(received.length,1)
+ assert.equal(received[0].name,'reel.saved')
+ assert.match(received[0].data.caption,/lakeside walk/)
+ assert.equal(received[0].data.note,'Weekend idea')
+ console.log('Simulated webhook delivered once with caption and note')
+ }
+ const disconnect=await send('/disconnect',{app:'chatgpt'},cookie)
+ assert.equal(disconnect.status,303)
+ const stale=await post('/mcp',{jsonrpc:'2.0',id:4,method:'tools/list'},{authorization:'Bearer '+access_token})
+ assert.ok(stale.status===401||!!(await stale.json()).error)
+ console.log('Sample grant revocation OK')
 }finally{
  if(fixture)assert.equal((await send('/delete',{confirm:'on'},cookie)).status,303)
  await mf?.dispose()
