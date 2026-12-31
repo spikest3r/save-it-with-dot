@@ -49,4 +49,8 @@ test('search ranks distinctive words, reads notes, folds accents and other scrip
   assert.deepEqual(find('ラーメン'), ['東京の美味しいラーメン屋さん'])
   assert.deepEqual(find('telescope'), [])
   assert.deepEqual(find('?!'), [])
+  for (const q of ['walking', 'WALKING', 'walked', 'walks', 'Which of my saved reels is about walking?']) assert.deepEqual(find(q), ['A walk by the lake'], q)
+  assert.deepEqual(find('walkingstick'), [])
+  const other = [row('Bake bread at home'), row('Run by the river')]
+  assert.deepEqual([search(other, 'baking'), search(other, 'running')].map(found => found.map(r => r.title)), [['Bake bread at home'], ['Run by the river']])
 })

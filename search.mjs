@@ -6,6 +6,12 @@ const words = s => fold(s).match(/[\p{L}\p{N}]+/gu) || []
 
 function match(term, field) {
   if (field.words.has(term)) return 1
+  // walking finds walk, baking finds bake and running finds run, but not every word that starts the same.
+  if (/^[a-z]{3,}ing$/.test(term)) {
+    const base = term.slice(0, -3)
+    if (field.words.has(base) || field.words.has(base + 'e')) return .8
+    if (base.length >= 4 && /([bdgmnprt])\1$/.test(base) && field.words.has(base.slice(0, -1))) return .8
+  }
   for (const w of field.words) {
     if (term.length > 2 && w.startsWith(term)) return .8
     if (w.length > 3 && term.length - w.length <= 2 && term.startsWith(w)) return .8
